@@ -438,6 +438,7 @@ class PGP extends Base implements \SnappyMail\PGP\PGPInterface
 		];
 		if ($pattern) {
 			$arguments[] = '--utf8-strings';
+			$arguments[] = '--';
 			$arguments[] = \escapeshellarg($pattern);
 		}
 

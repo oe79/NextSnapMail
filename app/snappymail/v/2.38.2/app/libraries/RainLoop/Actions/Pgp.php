@@ -64,39 +64,6 @@ trait Pgp
 			throw new \Exception("gpg homedir '{$homedir}' not writable");
 		}
 
-		/**
-		 * Workaround error: socket name for '/very/long/path/to/.gnupg/S.gpg-agent.extra' is too long
-		 * BSD 4.4 max length = 104
-		 */
-		if (80 < \strlen($homedir)) {
-			\clearstatcache();
-			// First try a symbolic link
-			$tmpdir = \sys_get_temp_dir() . '/snappymail';
-//			if (\RainLoop\Utils::inOpenBasedir($tmpdir) &&
-			\is_dir($tmpdir) || \mkdir($tmpdir, 0700);
-			if (\is_dir($tmpdir) && \is_writable($tmpdir)) {
-				$link = $tmpdir . '/' . \md5($homedir);
-				if (\is_link($link) || \symlink($homedir, $link)) {
-					$homedir = $link;
-				} else {
-					$this->logWrite("symlink('{$homedir}', '{$link}') failed", \LOG_WARNING, 'GnuPG');
-				}
-			}
-			// Else try ~/.gnupg/ + hash(email address)
-			if (80 < \strlen($homedir)) {
-				$tmpdir = ($_SERVER['HOME'] ?: \exec('echo ~') ?: \dirname(\getcwd())) . '/.gnupg/';
-				if ($oAccount instanceof \RainLoop\Model\AdditionalAccount) {
-					$tmpdir .= \sha1($oAccount->ParentEmail());
-				} else {
-					$tmpdir .= \sha1($oAccount->Email());
-				}
-//				if (\RainLoop\Utils::inOpenBasedir($tmpdir) &&
-				if (\is_dir($tmpdir) || \is_link($tmpdir) || \symlink($homedir, $tmpdir) || \mkdir($tmpdir, 0700, true)) {
-					$homedir = $tmpdir;
-				}
-			}
-		}
-
 		return GnuPG::getInstance($homedir);
 	}
 

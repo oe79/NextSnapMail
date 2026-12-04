@@ -125,9 +125,8 @@ class Actions
 			} else if ('stderr' === $sLogFileName) {
 				$oDriver = new \MailSo\Log\Drivers\StderrStream();
 			} else {
-				$sLogFileFullPath = \trim($this->oConfig->Get('logs', 'path', '')) ?: \APP_PRIVATE_DATA . 'logs';
-				\is_dir($sLogFileFullPath) || \mkdir($sLogFileFullPath, 0700, true);
-				$oDriver = new \MailSo\Log\Drivers\File($sLogFileFullPath . '/' . $this->compileLogFileName($sLogFileName));
+				$sPath = $this->privateLogPath($sLogFileName);
+				$oDriver = null === $sPath ? new \MailSo\Log\Drivers\StderrStream() : new \MailSo\Log\Drivers\File($sPath);
 			}
 			$this->oLogger->append($oDriver
 				->SetTimeZone($this->oConfig->Get('logs', 'time_zone', 'UTC'))
@@ -377,6 +376,37 @@ class Actions
 		return $sFileName;
 	}
 
+	private function privateLogPath(string $fileName): ?string
+	{
+		$base = \realpath(APP_PRIVATE_DATA);
+		if (false === $base) {
+			return null;
+		}
+		$name = $this->compileLogFileName($fileName);
+		if (!\preg_match('#\A(fail2ban/)?[a-zA-Z0-9_\-][a-zA-Z0-9_@+=.!()\[\]\-]{0,180}\.(?:log|txt)\z#i', $name)) {
+			return null;
+		}
+		$dir = $base . DIRECTORY_SEPARATOR . 'logs';
+		$dirs = [$dir];
+		if (\str_starts_with($name, 'fail2ban/')) {
+			$dir .= DIRECTORY_SEPARATOR . 'fail2ban';
+			$dirs[] = $dir;
+		}
+		foreach ($dirs as $candidate) {
+			if (\is_link($candidate)
+			 || (!\is_dir($candidate) && !@\mkdir($candidate, 0700) && !\is_dir($candidate))
+			 || \realpath($candidate) !== $candidate) {
+				return null;
+			}
+		}
+		$path = $dir . DIRECTORY_SEPARATOR . \basename($name);
+		if (\is_link($path) || (\file_exists($path) &&
+			(!\is_file($path) || 1 !== (int) (@\lstat($path)['nlink'] ?? 0)))) {
+			return null;
+		}
+		return $path;
+	}
+
 	/**
 	 * @throws \RainLoop\Exceptions\ClientException
 	 */
@@ -528,12 +558,10 @@ class Actions
 				if ($this->oConfig->Get('logs', 'auth_logging', false)) {
 //					$this->oLoggerAuth->SetLevel(\LOG_WARNING);
 
-					$sAuthLogFileFullPath = (\trim($this->oConfig->Get('logs', 'path', '') ?: \APP_PRIVATE_DATA . 'logs'))
-						. '/' . $this->compileLogFileName($this->oConfig->Get('logs', 'auth_logging_filename', ''));
-					$sLogFileDir = \dirname($sAuthLogFileFullPath);
-					\is_dir($sLogFileDir) || \mkdir($sLogFileDir, 0755, true);
+					$sPath = $this->privateLogPath($this->oConfig->Get('logs', 'auth_logging_filename', ''));
+					$driver = null === $sPath ? new \MailSo\Log\Drivers\StderrStream() : new \MailSo\Log\Drivers\File($sPath);
 					$this->oLoggerAuth->append(
-						(new \MailSo\Log\Drivers\File($sAuthLogFileFullPath))
+						$driver
 							->DisableTimePrefix()
 							->DisableGuidPrefix()
 							->DisableTypedPrefix()

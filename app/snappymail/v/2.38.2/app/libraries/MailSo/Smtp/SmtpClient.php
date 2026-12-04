@@ -249,6 +249,9 @@ class SmtpClient extends \MailSo\Net\NetClient
 	 */
 	public function MailFrom(string $sFrom, int $iSizeIfSupported = 0, bool $bDsn = false, bool $bRequireTLS = false) : self
 	{
+		if (\preg_match('/[\r\n\x00]/', $sFrom)) {
+			throw new \InvalidArgumentException('Invalid SMTP sender');
+		}
 //		$sFrom = IDN::emailToAscii($sFrom);
 		$sCmd = "FROM:<{$sFrom}>";
 		// RFC 6531
@@ -321,6 +324,9 @@ class SmtpClient extends \MailSo\Net\NetClient
 	 */
 	public function MailTo(string $sTo) : self
 	{
+		if (\preg_match('/[\r\n\x00]/', $sTo)) {
+			throw new \InvalidArgumentException('Invalid SMTP recipient');
+		}
 		return $this->Rcpt($sTo);
 	}
 

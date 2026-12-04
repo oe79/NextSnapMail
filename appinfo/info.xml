@@ -3,7 +3,7 @@
 	<id>nextsnapmail</id>
 	<name>NextSnapMail</name>
 	<summary>A fast, Nextcloud-focused webmail client</summary>
-	<version>0.1.17</version>
+	<version>0.1.18</version>
 	<licence>AGPL-3.0-only</licence>
 	<author homepage="https://github.com/oe79">Erhard Scharf</author>
 	<author homepage="https://github.com/the-djmaze/snappymail">SnappyMail contributors</author>
@@ -20,6 +20,12 @@ use case. It is not affiliated with, endorsed by, or sponsored by Nextcloud GmbH
 NextSnapMail is maintained as an independent, Nextcloud-focused project and is
 provided as-is. Please test new releases carefully before using them in
 production. Installation and use are at your own risk.
+
+**0.1.18 security update:** Binds webmail sessions to Nextcloud and hardens
+mail protocol handling, message rendering and external image loading.
+Previously installed legacy plugins are not updated automatically. Review
+installed copies of Avatars, Backup, Change Password cPanel and Two Factor
+Authentication before continuing to use them.
 
 **Lightweight & fast email client.**
 

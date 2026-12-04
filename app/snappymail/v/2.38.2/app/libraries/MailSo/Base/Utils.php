@@ -300,7 +300,7 @@ abstract class Utils
 			$sValue = static::ConvertEncoding($sValue, $sMainCharset, Enumerations\Charset::UTF_8);
 		}
 
-		return $sValue;
+		return \preg_replace('/[\r\n\x00]+/', ' ', $sValue);
 	}
 
 	public static function RemoveHeaderFromHeaders(string $sIncHeaders, array $aHeadersToRemove = array()) : string

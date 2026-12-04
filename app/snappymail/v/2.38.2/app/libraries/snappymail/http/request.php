@@ -18,7 +18,7 @@ abstract class Request
 		$max_response_kb = 1024,
 		$user_agent,
 		$max_redirects = 0,
-		$verify_peer = false,
+		$verify_peer = true,
 		$proxy = null,
 		$proxy_auth = null;
 

@@ -66,9 +66,7 @@ trait User
 
 	public function DoLogout() : array
 	{
-		$bMain = true; // empty($_COOKIE[self::AUTH_ADDITIONAL_TOKEN_KEY]);
-		$this->Logout($bMain);
-		$bMain && $this->ClearSignMeData();
+		$this->Logout(true);
 		return $this->TrueResponse();
 	}
 

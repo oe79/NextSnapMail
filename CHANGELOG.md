@@ -1,3 +1,54 @@
+## 0.1.18 – Unreleased
+
+### Fixed
+
+- Preserve JavaScript model names in the release build so client-side models
+  can read folder and message collections returned by the server.
+
+### Security
+
+- Render IMAP message tags as text rather than HTML.
+- Exclude the Nextcloud server address and resolvable configured trusted
+  domains from image-proxy destinations. Deployments should also restrict
+  server-side network access at the network layer.
+- Do not show mail authentication badges or grant remote-image exceptions
+  based on unverified message headers.
+- Keep ordinary formatting while filtering out resource-loading declarations
+  in message CSS. CSS background images are no longer shown, even on demand.
+- Restrict file logging to the application's private logs directory. Custom
+  log paths are no longer used; invalid file targets fall back to stderr.
+- Bind webmail login cookies to the authenticated Nextcloud session and revoke
+  their binding on logout. Existing webmail cookies require a fresh sign-in.
+- Require certificate verification by default for HTTP requests.
+- Restrict the external image proxy to bounded downloads of supported image
+  types from verified public destinations. Redirects and IPv6-only image hosts
+  are not supported by this implementation.
+- Disable the legacy web-based integrity diagnostic and require administrator
+  authorization in the bundled legacy backup restore handler.
+- Validate mail protocol arguments and escape folder names in the clear-folder
+  dialog. Normalize incoming and outgoing MIME header values.
+- Restrict email link schemes and inline attachment types, and disable
+  responsive image source sets in sanitized messages.
+- Verify S/MIME signature integrity separately from message extraction and
+  certificate trust. Remove XXTEA from normal encryption and decryption.
+- Keep the GnuPG keyring in the private account storage rather than redirecting
+  it to a predictable temporary path. Treat key lookup patterns as operands.
+
+### Upgrade notes
+
+- Existing webmail sessions need to be established again after upgrading.
+  Configured Nextcloud-assisted mail sign-in can do this automatically.
+- The update does not replace installed legacy plugins. Review Avatars, Backup,
+  Change Password cPanel and Two Factor Authentication; disable unpatched
+  copies or replace them with verified fixed versions. Before disabling the
+  legacy webmail 2FA plugin, verify that equivalent protection is active.
+- If Fail2ban or another service monitors NextSnapMail's file logs, update it
+  to use the private application logs directory. System and mail-server logs
+  are not changed by this update.
+- Data encrypted with the old XXTEA format is not accepted by the normal
+  runtime. Back up application data before upgrading; do not delete stored
+  encryption keys as a workaround.
+
 ## 0.1.17 – 2026-11-10
 
 ### Fixed

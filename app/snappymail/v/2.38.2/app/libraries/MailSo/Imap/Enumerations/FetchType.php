@@ -59,6 +59,11 @@ abstract class FetchType
 	// RFC 8970
 	const PREVIEW = 'PREVIEW';
 
+	public static function isMessagePart(string $part) : bool
+	{
+		return (bool) \preg_match('/\A(?:(?:[1-9][0-9]*\.)*(?:[1-9][0-9]*|TEXT))\z/', $part);
+	}
+
 	public static function BuildBodyCustomHeaderRequest(array $aHeaders, bool $bPeek = true) : string
 	{
 		if (\count($aHeaders)) {

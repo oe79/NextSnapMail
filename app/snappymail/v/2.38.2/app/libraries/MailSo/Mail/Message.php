@@ -290,20 +290,8 @@ class Message implements \JsonSerializable
 				}
 			}
 
-			$aAuth = $oHeaders->AuthStatuses();
-			$oMessage->SPF = $aAuth['spf'];
-			$oMessage->DKIM = $aAuth['dkim'];
-			$oMessage->DMARC = $aAuth['dmarc'];
-			if ($aAuth['dkim'] && $oMessage->oFrom) {
-				foreach ($oMessage->oFrom as $oEmail) {
-					$sEmail = $oEmail->GetEmail();
-					foreach ($aAuth['dkim'] as $aDkimData) {
-						if (\strpos($sEmail, $aDkimData[1])) {
-							$oEmail->SetDkimStatus($aDkimData[0]);
-						}
-					}
-				}
-			}
+			// A message header alone does not identify a trusted verifier.
+			// Do not use it as a pass badge or as consent to load external images.
 		}
 		else if ($oFetchResponse->GetEnvelope())
 		{
