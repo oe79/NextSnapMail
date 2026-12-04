@@ -6,6 +6,50 @@ use SnappyMail\HTTP\Response;
 
 class CURL extends \SnappyMail\HTTP\Request
 {
+	public bool $publicImageOnly = false;
+	public array $publicImageExcludedHosts = [];
+	public array $publicImageExcludedAddresses = [];
+
+	private const DNS_HOST = '/\A(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?\z/';
+
+	// Use a single checked IPv4 address, bound to the original TLS hostname.
+	private function publicImageTarget(string $url) : array
+	{
+		$parts = \parse_url($url);
+		$scheme = \strtolower($parts['scheme'] ?? '');
+		$host = \strtolower($parts['host'] ?? '');
+		$port = self::getSchemePort($scheme);
+		if (!$port || ($parts['port'] ?? $port) !== $port
+		 || isset($parts['user']) || isset($parts['pass'])
+		 || \preg_match('/[[:cntrl:]\\\\]/', $url)
+		 || !\preg_match(self::DNS_HOST, $host)) {
+			throw new \InvalidArgumentException('Unsupported image URL');
+		}
+		$excluded = $this->publicImageExcludedAddresses;
+		foreach ($this->publicImageExcludedHosts as $ownHost) {
+			if (!\is_string($ownHost)) {
+				continue;
+			}
+			$ownHost = \rtrim(\strtolower(\parse_url('https://' . $ownHost, PHP_URL_HOST) ?: ''), '.');
+			if ($host === $ownHost) {
+				throw new \InvalidArgumentException('Image host is this Nextcloud server');
+			}
+			if (\filter_var($ownHost, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
+				$excluded[] = $ownHost;
+			} elseif (\preg_match(self::DNS_HOST, $ownHost)) {
+				$excluded = \array_merge($excluded, \gethostbynamel($ownHost . '.') ?: []);
+			}
+		}
+		foreach (\gethostbynamel($host . '.') ?: [] as $address) {
+			if (!\in_array($address, $excluded, true)
+			 && \filter_var($address, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4 | FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)
+			 && !\preg_match('/\A(?:100\.(?:6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\.|192\.0\.(?:0|2)\.|192\.88\.99\.|198\.(?:18|19)\.|198\.51\.100\.|203\.0\.113\.|(?:22[4-9]|23[0-9])\.)/', $address)) {
+				return ["{$host}:{$port}:{$address}"];
+			}
+		}
+		throw new \RuntimeException('Image host has no public IPv4 address');
+	}
+
 	private
 		$response_headers = array(),
 		$response_body = '';
@@ -21,6 +65,7 @@ class CURL extends \SnappyMail\HTTP\Request
 
 	protected function __doRequest(string &$method, string &$request_url, &$body, array $extra_headers) : Response
 	{
+		$resolve = $this->publicImageOnly ? $this->publicImageTarget($request_url) : [];
 		$c = \curl_init();
 		if (false === $c) {
 			throw new \RuntimeException("Could not initialize CURL for URL '{$request_url}'");
@@ -72,6 +117,17 @@ class CURL extends \SnappyMail\HTTP\Request
 				\curl_setopt($c, CURLOPT_PROXYUSERPWD, $this->proxy_auth);
 			}
 		}
+		if ($resolve && !\curl_setopt_array($c, [
+			CURLOPT_RESOLVE => $resolve,
+			CURLOPT_PROXY => '',
+			CURLOPT_FOLLOWLOCATION => false,
+			(\defined('CURLOPT_PROTOCOLS_STR') ? CURLOPT_PROTOCOLS_STR : CURLOPT_PROTOCOLS) =>
+				\defined('CURLOPT_PROTOCOLS_STR') ? 'http,https' : CURLPROTO_HTTP | CURLPROTO_HTTPS,
+			CURLOPT_SSL_VERIFYPEER => true,
+			CURLOPT_SSL_VERIFYHOST => 2
+		])) {
+			throw new \RuntimeException('Could not apply image proxy restrictions');
+		}
 		if ('HEAD' === $method) {
 			\curl_setopt($c, CURLOPT_NOBODY, true);
 		} else if ('GET' !== $method) {
@@ -85,11 +141,11 @@ class CURL extends \SnappyMail\HTTP\Request
 			}
 		}
 
-		\curl_exec($c);
+		$success = \curl_exec($c);
 
 		try {
 			$code = \curl_getinfo($c, CURLINFO_RESPONSE_CODE);
-			if (!$code) {
+			if (!$code || ($this->publicImageOnly && false === $success)) {
 				throw new \RuntimeException("Error " . \curl_errno($c) . ": " . \curl_error($c) . " for {$request_url}");
 			}
 			return new Response($request_url, $code, $this->response_headers, $this->response_body);
@@ -125,6 +181,9 @@ class CURL extends \SnappyMail\HTTP\Request
 
 	protected function streamData($ch, $data)
 	{
+		if ($this->publicImageOnly && \ftell($this->stream) + \strlen($data) > $this->max_response_kb * 1024) {
+			return 0;
+		}
 		return \fwrite($this->stream, $data);
 	}
 

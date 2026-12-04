@@ -606,6 +606,9 @@ class ImapClient extends \MailSo\Net\NetClient
 		if (null === $sStringForEscape) {
 			return 'NIL';
 		}
+		if (\preg_match('/[\r\n\x00]/', $sStringForEscape)) {
+			throw new \InvalidArgumentException('Invalid IMAP quoted string');
+		}
 /*
 		// literal-string
 		$this->hasCapability('LITERAL+')

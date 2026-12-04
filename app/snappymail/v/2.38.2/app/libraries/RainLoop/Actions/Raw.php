@@ -213,8 +213,16 @@ trait Raw
 					}
 
 					if (!\headers_sent()) {
+						$canPreview = \in_array($sContentType, [
+							'image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/avif',
+							'audio/mpeg', 'audio/ogg', 'video/mp4', 'video/webm', 'application/pdf'
+						], true);
+						\header('X-Content-Type-Options: nosniff');
+						if (!$canPreview) {
+							$sContentType = 'application/octet-stream';
+						}
 						\header('Content-Type: '.$sContentType);
-						\MailSo\Base\Http::setContentDisposition($bDownload ? 'attachment' : 'inline', ['filename' => $sFileName]);
+						\MailSo\Base\Http::setContentDisposition(($bDownload || !$canPreview) ? 'attachment' : 'inline', ['filename' => $sFileName]);
 						\header('Accept-Ranges: bytes');
 						\header('Content-Transfer-Encoding: binary');
 					}

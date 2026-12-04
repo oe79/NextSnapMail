@@ -8,6 +8,15 @@ use MailSo\Imap\Enumerations\FetchType;
 
 trait SMime
 {
+	private function getSMimePartId(string $name) : string
+	{
+		$part = $this->GetActionParam($name, '');
+		if (!\is_string($part) || ('' !== $part && !FetchType::isMessagePart($part))) {
+			throw new \InvalidArgumentException('Invalid S/MIME section');
+		}
+		return $part;
+	}
+
 	private $SMIME = null;
 	public function SMIME() : OpenSSL
 	{
@@ -84,7 +93,7 @@ trait SMime
 	{
 		$sFolderName = $this->GetActionParam('folder', '');
 		$iUid = (int) $this->GetActionParam('uid', 0);
-		$sPartId = $this->GetActionParam('partId', '');
+		$sPartId = $this->getSMimePartId('partId');
 		$sCertificate = $this->GetActionParam('certificate', '');
 		$sPrivateKey = $this->GetActionParam('privateKey', '');
 		$oPassphrase = new \SnappyMail\SensitiveString($this->GetActionParam('passphrase', ''));
@@ -137,7 +146,7 @@ trait SMime
 	public function DoSMimeVerifyMessage() : array
 	{
 		$sBody = $this->GetActionParam('bodyPart', '');
-		$sPartId = $this->GetActionParam('partId', '');
+		$sPartId = $this->getSMimePartId('partId');
 		$bDetached = !empty($this->GetActionParam('detached', 0));
 		if (!$sBody && $sPartId) {
 			$iUid = (int) $this->GetActionParam('uid', 0);
@@ -152,7 +161,7 @@ trait SMime
 
 		// Import the certificates automatically
 		$sBody = $this->GetActionParam('sigPart', '');
-		$sPartId = $this->GetActionParam('sigPartId', '') ?: $sPartId;
+		$sPartId = $this->getSMimePartId('sigPartId') ?: $sPartId;
 		if (!$sBody && $sPartId && $oImapClient) {
 			$sBody = $oImapClient->Fetch(
 				[FetchType::BODY_PEEK.'['.$sPartId.']'],
@@ -189,7 +198,7 @@ trait SMime
 /*
 		$sBody = $this->GetActionParam('sigPart', '');
 		if (!$sBody) {
-			$sPartId = $this->GetActionParam('sigPartId', '') ?: $this->GetActionParam('partId', '');
+			$sPartId = $this->getSMimePartId('sigPartId') ?: $this->getSMimePartId('partId');
 			$this->initMailClientConnection();
 			$oImapClient = $this->ImapClient();
 			$oImapClient->FolderExamine($this->GetActionParam('folder', ''));

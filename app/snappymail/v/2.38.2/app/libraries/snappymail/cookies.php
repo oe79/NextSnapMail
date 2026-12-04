@@ -40,21 +40,21 @@ class Cookies
 		return null;
 	}
 
-	public static function getSecure(string $sName)
+	public static function getSecure(string $sName, ?string $key = null)
 	{
 		return isset($_COOKIE[$sName])
-			? Crypt::DecryptFromJSON(\MailSo\Base\Utils::UrlSafeBase64Decode(static::get($sName)))
+			? Crypt::DecryptFromJSON(\MailSo\Base\Utils::UrlSafeBase64Decode(static::get($sName)), $key)
 			: null;
 	}
 
-	public static function setSecure(string $sName, $data): void
+	public static function setSecure(string $sName, $data, ?string $key = null): void
 	{
 		if (\is_null($data)) {
 			static::clear($sName);
 		} else {
 			static::set(
 				$sName,
-				\MailSo\Base\Utils::UrlSafeBase64Encode(Crypt::EncryptToJSON($data))
+				\MailSo\Base\Utils::UrlSafeBase64Encode(Crypt::EncryptToJSON($data, $key))
 			);
 		}
 	}

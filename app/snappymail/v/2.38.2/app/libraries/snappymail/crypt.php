@@ -63,10 +63,15 @@ abstract class Crypt
 		?string $key = null
 	) /* : mixed */
 	{
-		if (3 === \count($data) && isset($data[0], $data[1], $data[2]) && \strlen($data[0])) {
-			$fn = "{$data[0]}Decrypt";
-			if (!\method_exists(__CLASS__, $fn)) {
-				Log::warning('Crypt', "{$fn} does not exists");
+		if (3 === \count($data) && \is_string($data[0] ?? null)
+		 && \is_string($data[1] ?? null) && \is_string($data[2] ?? null)) {
+			$fn = match (\strtolower($data[0])) {
+				'sodium' => 'SodiumDecrypt',
+				'openssl' => 'OpenSSLDecrypt',
+				default => null
+			};
+			if (null === $fn) {
+				Log::warning('Crypt', 'Unsupported encryption format');
 			} else {
 				try {
 					$result = static::{$fn}($data[2], $data[1], $key);
@@ -138,8 +143,7 @@ abstract class Crypt
 			}
 		}
 
-		$salt = \random_bytes(16);
-		return ['xxtea', $salt, static::XxteaEncrypt($data, $salt, $key)];
+		throw new \RuntimeException('Sodium or OpenSSL is required for encryption');
 /*
 		if (static::{"{$result[0]}Decrypt"}($result[2], $result[1], $key) !== $data) {
 			throw new \RuntimeException('Encrypt/Decrypt mismatch');

@@ -72,6 +72,7 @@ class BackupPlugin extends \RainLoop\Plugins\AbstractPlugin
 	public function JsonAdminRestoreData()
 	{
 		if (!($this->Manager()->Actions() instanceof \RainLoop\ActionsAdmin)
+		 || !$this->Manager()->Actions()->IsAdminLoggined()
 		 || empty($_FILES['backup'])
 		 || 'application/zip' !== $_FILES['backup']['type']
 		 || !\is_uploaded_file($_FILES['backup']['tmp_name'])

@@ -12,6 +12,7 @@ use RainLoop\Providers\Storage\Enumerations\StorageType;
 use RainLoop\Exceptions\ClientException;
 use SnappyMail\Cookies;
 use SnappyMail\SensitiveString;
+use OCA\NextSnapMail\Util\WebmailSession;
 
 trait UserAuth
 {
@@ -227,10 +228,12 @@ trait UserAuth
 	 */
 	public function getAccountFromToken(bool $bThrowExceptionOnFalse = true): ?Account
 	{
-		$this->getMainAccountFromToken($bThrowExceptionOnFalse);
+		if (!$this->getMainAccountFromToken($bThrowExceptionOnFalse)) {
+			return null;
+		}
 
 		if (false === $this->oAdditionalAuthAccount && isset($_COOKIE[self::AUTH_ADDITIONAL_TOKEN_KEY])) {
-			$aData = Cookies::getSecure(self::AUTH_ADDITIONAL_TOKEN_KEY);
+			$aData = self::readSessionCookie(self::AUTH_ADDITIONAL_TOKEN_KEY);
 			if ($aData) {
 				$this->oAdditionalAuthAccount = AdditionalAccount::NewInstanceFromTokenArray(
 					$this,
@@ -255,7 +258,7 @@ trait UserAuth
 		if (false === $this->oMainAuthAccount) try {
 			$this->oMainAuthAccount = null;
 
-			$aData = Cookies::getSecure(self::AUTH_SPEC_TOKEN_KEY);
+			$aData = self::readSessionCookie(self::AUTH_SPEC_TOKEN_KEY);
 			if ($aData) {
 				/**
 				 * Server side control/kickout of logged in sessions
@@ -327,14 +330,41 @@ trait UserAuth
 
 	public function SetAuthToken(MainAccount $oAccount): void
 	{
+		self::writeSessionCookie(self::AUTH_SPEC_TOKEN_KEY, $oAccount);
 		$this->SetMainAuthAccount($oAccount);
-		Cookies::setSecure(self::AUTH_SPEC_TOKEN_KEY, $oAccount);
 	}
 
 	public function SetAdditionalAuthToken(?AdditionalAccount $oAccount): void
 	{
+		self::writeSessionCookie(self::AUTH_ADDITIONAL_TOKEN_KEY, $oAccount);
 		$this->oAdditionalAuthAccount = $oAccount ?: false;
-		Cookies::setSecure(self::AUTH_ADDITIONAL_TOKEN_KEY, $oAccount);
+	}
+
+	private static function readSessionCookie(string $name)
+	{
+		$key = WebmailSession::cookieKey($name);
+		if (null === $key) {
+			Cookies::clear($name);
+			return null;
+		}
+		$value = Cookies::getSecure($name, $key);
+		if (null === $value) {
+			Cookies::clear($name);
+		}
+		return $value;
+	}
+
+	private static function writeSessionCookie(string $name, ?Account $account): void
+	{
+		if (null === $account) {
+			Cookies::clear($name);
+			return;
+		}
+		$key = WebmailSession::cookieKey($name, true);
+		if (null === $key) {
+			throw new ClientException(Notifications::InvalidToken);
+		}
+		Cookies::setSecure($name, $account, $key);
 	}
 
 	/**
@@ -346,7 +376,8 @@ trait UserAuth
 		$sSignMeToken = Cookies::get(self::AUTH_SIGN_ME_TOKEN_KEY);
 		if ($sSignMeToken) {
 			\SnappyMail\Log::notice(self::AUTH_SIGN_ME_TOKEN_KEY, 'decrypt');
-			$aResult = \SnappyMail\Crypt::DecryptUrlSafe($sSignMeToken, 'signme');
+			$key = WebmailSession::cookieKey(self::AUTH_SIGN_ME_TOKEN_KEY);
+			$aResult = null === $key ? null : \SnappyMail\Crypt::DecryptUrlSafe($sSignMeToken, $key);
 			if (isset($aResult['e'], $aResult['u']) && \SnappyMail\UUID::isValid($aResult['u'])) {
 				if (!isset($aResult['c'])) {
 					$aResult['c'] = \array_key_last($aResult);
@@ -363,6 +394,10 @@ trait UserAuth
 	public function SetSignMeToken(MainAccount $oAccount): void
 	{
 		$this->ClearSignMeData();
+		$key = WebmailSession::cookieKey(self::AUTH_SIGN_ME_TOKEN_KEY, true);
+		if (null === $key) {
+			throw new ClientException(Notifications::InvalidToken);
+		}
 		$uuid = \SnappyMail\UUID::generate();
 		$data = \SnappyMail\Crypt::Encrypt($oAccount, 'signme');
 		Cookies::set(
@@ -372,7 +407,7 @@ trait UserAuth
 				'u' => $uuid,
 				'c' => $data[0],
 				'd' => \base64_encode($data[1])
-			], 'signme'),
+			], $key),
 			\time() + 3600 * 24 * 30 // 30 days
 		);
 		$this->StorageProvider()->Put($oAccount, StorageType::SIGN_ME, $uuid, $data[2]);
@@ -433,10 +468,20 @@ trait UserAuth
 
 	public function Logout(bool $bMain) : void
 	{
-//		Cookies::clear(Utils::SESSION_TOKEN);
 		Cookies::clear(self::AUTH_ADDITIONAL_TOKEN_KEY);
-		$bMain && Cookies::clear(self::AUTH_SPEC_TOKEN_KEY);
-		// TODO: kill SignMe data to prevent automatic login?
+		$this->oAdditionalAuthAccount = null;
+		if ($bMain) {
+			try {
+				$this->ClearSignMeData();
+			} finally {
+				WebmailSession::clear();
+				// The separate integrated admin logout still uses nsmsession
+				// to read and revoke its own token.
+				Cookies::clear(self::AUTH_SPEC_TOKEN_KEY);
+				Cookies::clear(self::AUTH_SIGN_ME_TOKEN_KEY);
+				$this->oMainAuthAccount = null;
+			}
+		}
 	}
 
 	/**

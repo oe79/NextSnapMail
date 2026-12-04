@@ -208,7 +208,9 @@
 				<!-- ko if: tagsAllowed -->
 				<div class="messageTags">
 					<span data-i18n="MESSAGE/TAGS"></span>:
-					<span class="messageAssignedTags" data-bind="html: tagsToHTML"></span>
+					<span class="messageAssignedTags" data-bind="foreach: assignedTags">
+						<span class="focused" data-bind="css: css, text: label"></span>
+					</span>
 					<div class="btn-group" data-bind="registerBootstrapDropdown: true" style="display: inline-block">
 						<a class="btn btn-thin btn-transparent dropdown-toggle fontastic" id="tags-dropdown-id" href="#" tabindex="-1">🏷</a>
 						<menu class="dropdown-menu right-edge" role="menu" aria-labelledby="tags-dropdown-id">

@@ -72,6 +72,11 @@ class SORT extends Request
 		if (!$this->aSortTypes) {
 			$this->oImapClient->writeLogException(new \MailSo\RuntimeException('SortTypes are missing'), \LOG_ERR);
 		}
+		foreach ($this->aSortTypes as $sortType) {
+			if (!\preg_match('/\A(?:REVERSE )?(?:ARRIVAL|CC|DATE|FROM|SIZE|SUBJECT|TO|DISPLAYFROM|DISPLAYTO)\z/i', $sortType)) {
+				throw new \InvalidArgumentException('Invalid IMAP sort key');
+			}
+		}
 
 		$aRequest = array();
 

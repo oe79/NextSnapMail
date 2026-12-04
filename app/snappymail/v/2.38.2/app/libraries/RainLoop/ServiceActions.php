@@ -279,36 +279,53 @@ class ServiceActions
 	public function ServiceProxyExternal() : string
 	{
 		$sData = empty($this->aPaths[1]) ? '' : $this->aPaths[1];
-		if ($sData && $this->Config()->Get('labs', 'use_local_proxy_for_external_images', false)) {
-			$this->oActions->verifyCacheByKey($sData);
+		if ($sData && $this->Config()->Get('labs', 'use_local_proxy_for_external_images', false)
+		 && $this->oActions->getAccountFromToken(false)) {
+			$sCacheKey = 'public-image-v3:' . $sData;
+			$this->oActions->verifyCacheByKey($sCacheKey);
 			$sUrl = \MailSo\Base\Utils::UrlSafeBase64Decode($sData);
 			if (!empty($sUrl)) {
-				\header('X-Content-Location: '.$sUrl);
 				$tmp = \tmpfile();
-				$HTTP = \SnappyMail\HTTP\Request::factory();
-				$HTTP->max_redirects = 2;
+				if (!$tmp || !\function_exists('curl_init')) {
+					\MailSo\Base\Http::StatusHeader(404);
+					return '';
+				}
+				$HTTP = new \SnappyMail\HTTP\Request\CURL();
+				$HTTP->publicImageOnly = true;
+				$HTTP->publicImageExcludedHosts = (array) \OC::$server->get(\OCP\IConfig::class)
+					->getSystemValue('trusted_domains', []);
+				$HTTP->publicImageExcludedAddresses = [
+					\preg_replace('/\A::ffff:/i', '', $_SERVER['SERVER_ADDR'] ?? '')
+				];
+				$HTTP->max_response_kb = 8192;
 				$HTTP->streamBodyTo($tmp);
-				$oResponse = $HTTP->doRequest('GET', $sUrl);
+				try {
+					$oResponse = $HTTP->doRequest('GET', $sUrl);
+				} catch (\Throwable $e) {
+					\fclose($tmp);
+					\MailSo\Base\Http::StatusHeader(404);
+					return '';
+				}
 				if ($oResponse) {
-					$sContentType = \SnappyMail\File\MimeType::fromStream($tmp) ?: $oResponse->getHeader('content-type');
-					if (200 === $oResponse->status && \str_starts_with($sContentType, 'image/')) {
+					$sContentType = \SnappyMail\File\MimeType::fromStream($tmp);
+					if (200 === $oResponse->status && \in_array($sContentType, [
+						'image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/avif', 'image/bmp', 'image/x-icon', 'image/vnd.microsoft.icon'
+					], true)) {
 						try {
-							$this->oActions->cacheByKey($sData);
+							$this->oActions->cacheByKey($sCacheKey);
 							\header('Content-Type: ' . $sContentType);
-							\header('Cache-Control: public');
+							\header('X-Content-Type-Options: nosniff');
+							\header('Cache-Control: private');
 							\header('Expires: '.\gmdate('D, j M Y H:i:s', 2592000 + \time()).' UTC');
-							\header('X-Content-Redirect-Location: '.$oResponse->final_uri);
 							\rewind($tmp);
 							\fpassthru($tmp);
 							exit;
 						} catch (\Throwable $e) {
-							\header("X-Content-Error: {$e->getMessage()}");
 							\SnappyMail\Log::error('Proxy', \get_class($HTTP) . ': ' . $e->getMessage());
 						}
-					} else {
-						\header("X-Content-Error: {$oResponse->status} {$sContentType}");
 					}
 				}
+				\fclose($tmp);
 			}
 		}
 
@@ -534,7 +551,7 @@ class ServiceActions
 	public function ServiceTest() : string
 	{
 		$this->oHttp->ServerNoCache();
-		\SnappyMail\Integrity::test();
+		\MailSo\Base\Http::StatusHeader(404);
 		return '';
 	}
 

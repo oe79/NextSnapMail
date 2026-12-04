@@ -202,6 +202,9 @@ class MailClient
 		$sPeek = FetchType::BODY_PEEK;
 
 		$sMimeIndex = \trim($sMimeIndex);
+		if ('' !== $sMimeIndex && !\MailSo\Imap\Enumerations\FetchType::isMessagePart($sMimeIndex)) {
+			throw new \InvalidArgumentException('Invalid MIME section');
+		}
 		$aFetchResponse = $this->oImapClient->Fetch(array(
 			\strlen($sMimeIndex)
 				? FetchType::BODY_PEEK.'['.$sMimeIndex.'.MIME]'

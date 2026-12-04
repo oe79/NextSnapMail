@@ -369,6 +369,12 @@ trait Messages
 		 */
 
 		$aInputStoreItems = \array_map('\\MailSo\\Base\\Utils::Utf8ToUtf7Modified', $aInputStoreItems);
+		foreach ($aInputStoreItems as $flag) {
+			// A single optional leading backslash is reserved for system flags.
+			if (!\preg_match('/\A\\\\?[^\x00-\x20\x7f(){}%*"\\\\\]]+\z/', $flag)) {
+				throw new \InvalidArgumentException('Invalid IMAP flag');
+			}
+		}
 
 		return $this->SendRequestGetResponse(
 			$oRange->UID ? 'UID STORE' : 'STORE',

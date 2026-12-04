@@ -320,9 +320,17 @@ class OpenSSL
 		)) {
 			throw new \RuntimeException('OpenSSL verify: ' . \openssl_error_string());
 		}
+		// Check signature integrity separately from content extraction and CA trust.
+		$validSignature = true === \openssl_pkcs7_verify(
+			$input->filename(),
+			\PKCS7_NOVERIFY | \PKCS7_NOCHAIN,
+			$signers_certificates_filename ?: null,
+			[],
+			$this->untrusted_certificates_filename
+		);
 		return [
 			'body' => $output ? $output->getContents() : null,
-			'success' => true
+			'success' => $validSignature
 		];
 	}
 }

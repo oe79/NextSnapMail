@@ -128,7 +128,7 @@ class Header implements \JsonSerializable
 
 	public function __toString() : string
 	{
-		$sResult = $this->sFullValue;
+		$sResult = \preg_replace('/[\r\n\x00]+/', ' ', $this->sFullValue);
 
 		if ($this->IsSubject()) {
 			if (!\MailSo\Base\Utils::IsAscii($sResult) && \function_exists('iconv_mime_encode')) {
@@ -156,7 +156,7 @@ class Header implements \JsonSerializable
 
 		// https://www.rfc-editor.org/rfc/rfc2822#section-2.1.1, avoid folding immediately after the header name
 		$sName = $this->sName . ': ';
-		return $sName . \wordwrap($sResult, 78 - \strlen($sName) - 1, "\r\n ");
+		return $sName . \wordwrap(\preg_replace('/[\r\n\x00]+/', ' ', $sResult), 78 - \strlen($sName) - 1, "\r\n ");
 	}
 
 	private function IsSubject() : bool

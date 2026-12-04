@@ -248,7 +248,7 @@ class SieveClient extends \MailSo\Net\NetClient
 	 */
 	public function GetScript(string $sScriptName) : string
 	{
-		$sScriptName = \addcslashes($sScriptName, '"\\');
+		$sScriptName = self::escapeScriptName($sScriptName);
 		$this->sendRequest('GETSCRIPT "'.$sScriptName.'"');
 		$aResponse = $this->parseResponse();
 
@@ -275,7 +275,7 @@ class SieveClient extends \MailSo\Net\NetClient
 	 */
 	public function PutScript(string $sScriptName, string $sScriptSource) : self
 	{
-		$sScriptName = \addcslashes($sScriptName, '"\\');
+		$sScriptName = self::escapeScriptName($sScriptName);
 		$sScriptSource = \preg_replace('/\r?\n/', "\r\n", $sScriptSource);
 		$this->sendRequest('PUTSCRIPT "'.$sScriptName.'" {'.\strlen($sScriptSource).'+}');
 		$this->sendRequestWithCheck($sScriptSource);
@@ -304,7 +304,7 @@ class SieveClient extends \MailSo\Net\NetClient
 	 */
 	public function SetActiveScript(string $sScriptName) : self
 	{
-		$sScriptName = \addcslashes($sScriptName, '"\\');
+		$sScriptName = self::escapeScriptName($sScriptName);
 		$this->sendRequestWithCheck('SETACTIVE "'.$sScriptName.'"');
 
 		return $this;
@@ -317,7 +317,7 @@ class SieveClient extends \MailSo\Net\NetClient
 	 */
 	public function DeleteScript(string $sScriptName) : self
 	{
-		$sScriptName = \addcslashes($sScriptName, '"\\');
+		$sScriptName = self::escapeScriptName($sScriptName);
 		$this->sendRequestWithCheck('DELETESCRIPT "'.$sScriptName.'"');
 
 		return $this;
@@ -330,11 +330,19 @@ class SieveClient extends \MailSo\Net\NetClient
 	 */
 	public function RenameScript(string $sOldName, string $sNewName) : self
 	{
-		$sOldName = \addcslashes($sOldName, '"\\');
-		$sNewName = \addcslashes($sNewName, '"\\');
+		$sOldName = self::escapeScriptName($sOldName);
+		$sNewName = self::escapeScriptName($sNewName);
 		$this->sendRequestWithCheck('RENAMESCRIPT "'.$sOldName.'" "'.$sNewName.'"');
 
 		return $this;
+	}
+
+	private static function escapeScriptName(string $name) : string
+	{
+		if (\preg_match('/[\r\n\x00]/', $name)) {
+			throw new \InvalidArgumentException('Invalid Sieve script name');
+		}
+		return \addcslashes($name, '"\\');
 	}
 
 	private function parseLine(string $sLine) : ?array
