@@ -775,32 +775,32 @@ class FetchController extends Controller {
 		return \md5($salt . '_default_' . $salt);
 	}
 
-	private function getStorageFilePath(string $appDataRoot, string $email, string $key): string {
+	private function getStorageFilePath(string $appDataRoot, string $email, string $key, bool $legacySource = false): string {
 		SnappyMailHelper::loadApp();
 
-		return $this->getStorageDirectoryPath($appDataRoot, $email)
-			. \MailSo\Base\Utils::SecureFileName($key);
+		$directory = $this->getStorageDirectoryPath($appDataRoot, $email, '', $legacySource);
+		return $directory === '' ? '' : $directory . \MailSo\Base\Utils::SecureFileName($key);
 	}
 
-	private function getStorageDirectoryPath(string $appDataRoot, string $email, string $subFolder = ''): string {
+	private function getStorageDirectoryPath(string $appDataRoot, string $email, string $subFolder = '', bool $legacySource = false): string {
 		SnappyMailHelper::loadApp();
 
-		$emailParts = \explode('@', $email ?: 'nobody@unknown.tld');
-		$domain = \trim(1 < \count($emailParts) ? \array_pop($emailParts) : '');
-		$localPart = \implode('@', $emailParts);
+		$accountPath = \MailSo\Base\Utils::AccountStoragePath($email);
+		if ($legacySource && \str_contains($accountPath, '+')) {
+			// A legacy directory may contain data for more than one mailbox.
+			return '';
+		}
 
 		return \rtrim($appDataRoot, '\\/')
 			. '/_data_/_default_/storage/'
-			. \MailSo\Base\Utils::SecureFileName($domain ?: 'unknown.tld')
-			. '/'
-			. \MailSo\Base\Utils::SecureFileName($localPart ?: '.unknown')
+			. $accountPath
 			. '/'
 			. ($subFolder ? \MailSo\Base\Utils::SecureFileName($subFolder) . '/' : '');
 	}
 
 	private function getOldMainAccountCryptKey(string $email, #[\SensitiveParameter] string $password, string $oldAppSalt): ?string {
 		$paths = $this->getAppDataImportPaths();
-		$cryptKeyFile = $this->getStorageFilePath($paths['source'], $email, '.cryptkey');
+		$cryptKeyFile = $this->getStorageFilePath($paths['source'], $email, '.cryptkey', true);
 
 		if (\is_file($cryptKeyFile)) {
 			$encryptedCryptKey = (string) \file_get_contents($cryptKeyFile);
@@ -1001,7 +1001,7 @@ class FetchController extends Controller {
 			return $lines;
 		}
 
-		$sourceFile = $this->getStorageFilePath($paths['source'], $email, 'additionalaccounts');
+		$sourceFile = $this->getStorageFilePath($paths['source'], $email, 'additionalaccounts', true);
 		if (!\is_file($sourceFile)) {
 			if ($discardedExisting) {
 				$this->writeAdditionalAccountsFile($targetFile, $existingAccounts);
@@ -1184,7 +1184,7 @@ class FetchController extends Controller {
 		}
 
 		$paths = $this->getAppDataImportPaths();
-		$sourceDirectory = $this->getStorageDirectoryPath($paths['source'], $email, '.pgp');
+		$sourceDirectory = $this->getStorageDirectoryPath($paths['source'], $email, '.pgp', true);
 		if (!\is_dir($sourceDirectory)) {
 			return [$this->l->t('PGP backups skipped: no old PGP backup folder was found.')];
 		}

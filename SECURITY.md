@@ -13,9 +13,13 @@ and personal information from any logs or attachments.
 ## Legacy plugins
 
 Review **Nextcloud administration → NextSnapMail → Extensions** for installed
-copies of Avatars, Backup, Change Password cPanel and Two Factor Authentication.
+copies of Avatars, Backup, Change Password cPanel, Login Autoconfig and Two
+Factor Authentication.
 Do not install these legacy versions. Disable an installed copy or replace it
 with a verified corrected version. Before disabling the old webmail Two Factor
 Authentication plugin, verify that equivalent protection (such as Nextcloud
 2FA) is active for affected accounts. Removing a package from the download
 catalog does not update or deactivate an installed copy.
+
+If Login Autoconfig 1.1 was enabled, disable it and review any mail domain
+configurations it created. Use manually configured domains instead.

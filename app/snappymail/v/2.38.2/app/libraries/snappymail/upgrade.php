@@ -9,14 +9,16 @@ abstract class Upgrade
 
 	public static function FileStorage(string $sDataPath)
 	{
+		$bKeepLegacy = false;
 		// /cfg/ex/example@example.com
 		foreach (\glob("{$sDataPath}/cfg/*", GLOB_ONLYDIR) as $sOldDir) {
 			foreach (\glob("{$sOldDir}/*", GLOB_ONLYDIR) as $sDomainDir) {
-				$aEmail = \explode('@', \basename($sDomainDir));
-				$sDomain = \trim(1 < \count($aEmail) ? \array_pop($aEmail) : '');
-				$sNewDir = $sDataPath
-					.'/'.\MailSo\Base\Utils::SecureFileName($sDomain ?: 'unknown.tld')
-					.'/'.\MailSo\Base\Utils::SecureFileName(\implode('@', $aEmail) ?: '.unknown');
+				$sAccountPath = \MailSo\Base\Utils::AccountStoragePath(\basename($sDomainDir));
+				if (\str_contains($sAccountPath, '+')) {
+					$bKeepLegacy = true;
+					continue;
+				}
+				$sNewDir = $sDataPath.'/'.$sAccountPath;
 //				\MailSo\Base\Utils::mkdir($sNewDir)
 				if (\is_dir($sNewDir) || \mkdir($sNewDir, 0700, true)) {
 					foreach (\glob("{$sDomainDir}/*") as $sItem) {
@@ -33,7 +35,9 @@ abstract class Upgrade
 				}
 			}
 		}
-		\MailSo\Base\Utils::RecRmDir("{$sDataPath}/cfg");
+		if (!$bKeepLegacy) {
+			\MailSo\Base\Utils::RecRmDir("{$sDataPath}/cfg");
+		}
 		\MailSo\Base\Utils::RecRmDir("{$sDataPath}/data");
 		\MailSo\Base\Utils::RecRmDir("{$sDataPath}/files");
 	}

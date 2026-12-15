@@ -93,7 +93,7 @@ class FileStorage implements \RainLoop\Providers\Storage\IStorage
 			} else if ($mAccount instanceof \RainLoop\Model\AdditionalAccount) {
 				$sEmail = $mAccount->ParentEmail();
 				if ($this->bLocal) {
-					$sSubFolder = $mAccount->Email();
+					$sSubFolder = \MailSo\Base\Utils::AdditionalAccountStorageSegment($mAccount->Email());
 				}
 			} else if (\is_string($mAccount)) {
 				$sEmail = $mAccount;
@@ -125,12 +125,9 @@ class FileStorage implements \RainLoop\Providers\Storage\IStorage
 					if (\is_dir("{$this->sDataPath}/cfg")) {
 						\SnappyMail\Upgrade::FileStorage($this->sDataPath);
 					}
-					$aEmail = \explode('@', $sEmail ?: 'nobody@unknown.tld');
-					$sDomain = \trim(1 < \count($aEmail) ? \array_pop($aEmail) : '');
 					$sFilePath = $this->sDataPath
-						.'/'.\MailSo\Base\Utils::SecureFileName($sDomain ?: 'unknown.tld')
-						.'/'.\MailSo\Base\Utils::SecureFileName(\implode('@', $aEmail) ?: '.unknown')
-						.'/'.($sSubFolder ? \MailSo\Base\Utils::SecureFileName($sSubFolder).'/' : '');
+						.'/'.\MailSo\Base\Utils::AccountStoragePath($sEmail)
+						.'/'.($sSubFolder ? $sSubFolder.'/' : '');
 					break;
 				default:
 					throw new \Exception("Invalid storage type {$iStorageType}");

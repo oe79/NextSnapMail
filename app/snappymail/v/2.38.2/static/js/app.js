@@ -1651,9 +1651,9 @@
 
 		replaceWithChildren = node => node.replaceWith(...[...node.childNodes]),
 
-		urlRegExp = /https?:\/\/[^\p{C}\p{Z}]+[^\p{C}\p{Z}.]/gu,
+		urlRegExp = /https?:\/\/[^\p{C}\p{Z}<>"']*[^\p{C}\p{Z}<>"'.]/gu,
 		// eslint-disable-next-line max-len
-		email = /(^|\r|\n|\p{C}\p{Z})((?:[^"(),.:;<>@[\]\\\p{C}\p{Z}]+(?:\.[^"(),.:;<>@[\]\\\p{C}\p{Z}]+)*|"(?:\\?[^"\\\p{C}\p{Z}])*")@[^@\p{C}\p{Z}]+[^@\p{C}\p{Z}.])/gui,
+		email = /(^|[\p{C}\p{Z}])((?:[^"(),.:;<>@[\]\\\p{C}\p{Z}]+(?:\.[^"(),.:;<>@[\]\\\p{C}\p{Z}]+)*|"(?:\\?[^"\\\p{C}\p{Z}])*")@[\p{L}\p{N}]+(?:[.-][\p{L}\p{N}]+)*)/gui,
 		// rfc3966
 		tel = /(tel:(\+[0-9().-]+|[0-9*#().-]+(;phone-context=\+[0-9+().-]+)?))/g,
 
@@ -2359,20 +2359,42 @@
 				aText = aNextText;
 			} while (bDo);
 
-			tmpl.innerHTML = aText.join('\n')
-				// .replace(/~~~\/blockquote~~~\n~~~blockquote~~~/g, '\n')
-				.replace(/&/g, '&amp;')
-				.replace(/>/g, '&gt;')
-				.replace(/</g, '&lt;')
-				.replace(urlRegExp, (...m) => {
-					m[0] = stripTracking(m[0]);
-					return `<a href="${m[0]}" target="_blank">${m[0]}</a>`;
-				})
-				.replace(email, '$1<a href="mailto:$2">$2</a>')
-				.replace(tel, '<a href="$1">$1</a>')
-				.replace(/~~~blockquote~~~\s*/g, '<blockquote>')
-				.replace(/\s*~~~\/blockquote~~~/g, '</blockquote>')
-				.replace(/\n/g, '<br>');
+			const linkify = text => {
+				const tokens = new RegExp(
+					`(?<web>${urlRegExp.source})|(?<mail>${email.source})|(?<phone>${tel.source})`, 'giu');
+				let end = 0, html = '';
+				for (const match of text.matchAll(tokens)) {
+					html += encodeHtml(text.slice(end, match.index)).replace(/\n/g, '<br>');
+					end = match.index + match[0].length;
+					if (match.groups.web) {
+						try {
+							const url = new URL(stripTracking(match[0]));
+							if ('https:' === url.protocol || 'http:' === url.protocol) {
+								const href = encodeHtml(url.href);
+								html += `<a href="${href}" target="_blank" rel="noopener noreferrer">${href}</a>`;
+								continue;
+							}
+						} catch (e) {
+							// Invalid URLs remain plain text.
+						}
+					} else if (match.groups.mail) {
+						const [, , , prefix, address] = match;
+						html += encodeHtml(prefix).replace(/\n/g, '<br>')
+							+ `<a href="mailto:${encodeHtml(encodeURIComponent(address).replace(/%40/g, '@'))}">${encodeHtml(address)}</a>`;
+						continue;
+					} else {
+						const phone = encodeHtml(match[0]);
+						html += `<a href="${phone}">${phone}</a>`;
+						continue;
+					}
+					html += encodeHtml(match[0]);
+				}
+				return html + encodeHtml(text.slice(end)).replace(/\n/g, '<br>');
+			};
+			tmpl.innerHTML = aText.join('\n').split(/(~~~blockquote~~~\s*|\s*~~~\/blockquote~~~)/g)
+				.map((part, index) => index % 2
+					? (part.startsWith('~~~blockquote~~~') ? '<blockquote>' : '</blockquote>')
+					: linkify(part)).join('');
 			blockquoteSwitcher();
 			return tmpl.innerHTML.trim();
 		};
@@ -2573,7 +2595,7 @@
 					result = toLink();
 				}
 			}
-			return result || name;
+			return result || (wrapWithLink ? encodeHtml(name || '') : name);
 		}
 	}
 
@@ -12167,11 +12189,11 @@ body > * {
 						isHtml = signature.startsWith(':HTML:'),
 						fromLine = oLastMessage ? emailArrayToStringLineHelper(oLastMessage.from, true) : '';
 					if (fromLine) {
-						signature = signature.replace(/{{FROM-FULL}}/g, fromLine);
+						signature = signature.replace(/{{FROM-FULL}}/g, () => isHtml ? encodeHtml(fromLine) : fromLine);
 						if (!fromLine.includes(' ') && 0 < fromLine.indexOf('@')) {
 							fromLine = fromLine.replace(/@\S+/, '');
 						}
-						signature = signature.replace(/{{FROM}}/g, fromLine);
+						signature = signature.replace(/{{FROM}}/g, () => isHtml ? encodeHtml(fromLine) : fromLine);
 					}
 					signature = (isHtml ? signature.slice(6) : signature)
 						.replace(/\r/g, '')

@@ -9,6 +9,8 @@ abstract class Repository
 	private static function get(string $path) : string
 	{
 		$oHTTP = HTTP\Request::factory(/*'socket' or 'curl'*/);
+		$oHTTP->verify_peer = true;
+		$oHTTP->max_redirects = 0;
 		$oHTTP->proxy = \RainLoop\Api::Config()->Get('labs', 'curl_proxy', '');
 		$oHTTP->proxy_auth = \RainLoop\Api::Config()->Get('labs', 'curl_proxy_auth', '');
 		$oHTTP->max_response_kb = 0;
@@ -34,6 +36,8 @@ abstract class Repository
 		}
 
 		$oHTTP = HTTP\Request::factory(/*'socket' or 'curl'*/);
+		$oHTTP->verify_peer = true;
+		$oHTTP->max_redirects = 0;
 		$oHTTP->proxy = \RainLoop\Api::Config()->Get('labs', 'curl_proxy', '');
 		$oHTTP->proxy_auth = \RainLoop\Api::Config()->Get('labs', 'curl_proxy_auth', '');
 		$oHTTP->max_response_kb = 0;

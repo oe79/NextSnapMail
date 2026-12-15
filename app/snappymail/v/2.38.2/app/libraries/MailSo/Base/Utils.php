@@ -492,6 +492,38 @@ abstract class Utils
 		return \preg_replace('#[|\\\\?*<":>+\\[\\]/&\\pC]#su', '-', $sFileName);
 	}
 
+	/**
+	 * Preserve unambiguous legacy names. A '+' prefix cannot occur in the
+	 * old sanitized path. Never read a potentially shared legacy directory.
+	 */
+	public static function AccountStorageSegment(string $sName) : string
+	{
+		return '\\' !== DIRECTORY_SEPARATOR && \strlen($sName) <= 200
+			&& \preg_match('/\A[a-z0-9_]+(?:\.[a-z0-9_]+)*\z/D', $sName)
+			&& !\preg_match('/\A(?:con|prn|aux|nul|com[0-9]|lpt[0-9])(?:\.|\z)/D', $sName)
+			? $sName
+			: '+'.\hash('sha256', $sName);
+	}
+
+	public static function AccountStoragePath(string $sEmail) : string
+	{
+		$aEmail = \explode('@', $sEmail);
+		$sDomain = 1 < \count($aEmail) ? \array_pop($aEmail) : '';
+		return static::AccountStorageSegment($sDomain).'/'
+			.static::AccountStorageSegment(\implode('@', $aEmail));
+	}
+
+	public static function AdditionalAccountStorageSegment(string $sEmail) : string
+	{
+		$aParts = \explode('@', $sEmail);
+		return 2 === \count($aParts)
+			&& static::AccountStorageSegment($aParts[0]) === $aParts[0]
+			&& static::AccountStorageSegment($aParts[1]) === $aParts[1]
+			&& \strlen($sEmail) <= 200
+			? $sEmail
+			: '+'.\hash('sha256', $sEmail);
+	}
+
 	public static function Trim(string $sValue) : string
 	{
 		return \trim(\preg_replace('/^[\x00-\x1F]+|[\x00-\x1F]+$/Du', '', \trim($sValue)));
