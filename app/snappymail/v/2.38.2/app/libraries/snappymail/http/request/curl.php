@@ -119,6 +119,7 @@ class CURL extends \SnappyMail\HTTP\Request
 		}
 		if ($resolve && !\curl_setopt_array($c, [
 			CURLOPT_RESOLVE => $resolve,
+			CURLOPT_IPRESOLVE => CURL_IPRESOLVE_V4,
 			CURLOPT_PROXY => '',
 			CURLOPT_FOLLOWLOCATION => false,
 			(\defined('CURLOPT_PROTOCOLS_STR') ? CURLOPT_PROTOCOLS_STR : CURLOPT_PROTOCOLS) =>
