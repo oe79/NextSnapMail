@@ -498,11 +498,16 @@ abstract class Utils
 	 */
 	public static function AccountStorageSegment(string $sName) : string
 	{
-		return '\\' !== DIRECTORY_SEPARATOR && \strlen($sName) <= 200
-			&& \preg_match('/\A[a-z0-9_]+(?:\.[a-z0-9_]+)*\z/D', $sName)
-			&& !\preg_match('/\A(?:con|prn|aux|nul|com[0-9]|lpt[0-9])(?:\.|\z)/D', $sName)
+		return '\\' !== DIRECTORY_SEPARATOR && static::isSimpleAccountStorageSegment($sName)
 			? $sName
 			: '+'.\hash('sha256', $sName);
+	}
+
+	private static function isSimpleAccountStorageSegment(string $sName) : bool
+	{
+		return \strlen($sName) <= 200
+			&& \preg_match('/\A[a-z0-9_]+(?:\.[a-z0-9_]+)*\z/D', $sName)
+			&& !\preg_match('/\A(?:con|prn|aux|nul|com[0-9]|lpt[0-9])(?:\.|\z)/D', $sName);
 	}
 
 	public static function AccountStoragePath(string $sEmail) : string
@@ -522,6 +527,63 @@ abstract class Utils
 			&& \strlen($sEmail) <= 200
 			? $sEmail
 			: '+'.\hash('sha256', $sEmail);
+	}
+
+	/**
+	 * Only restore paths for already-normalized ASCII DNS names (including
+	 * punycode) with a hyphen, and unambiguous lowercase mailbox names.
+	 * In particular, never undo the isolation of hyphens in the local part.
+	 */
+	private static function LegacyHyphenatedDomainParts(string $sEmail) : ?array
+	{
+		$aParts = \explode('@', $sEmail);
+		if (2 !== \count($aParts)) {
+			return null;
+		}
+		[$sLocal, $sDomain] = $aParts;
+		if (!static::isSimpleAccountStorageSegment($sLocal) || !\str_contains($sDomain, '-')
+			|| 253 < \strlen($sDomain)
+			|| !\preg_match('/\A[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*\z/D', $sDomain)) {
+			return null;
+		}
+		return [$sLocal, $sDomain];
+	}
+
+	private static function ExistingLegacyAccountProfilePath(string $sStorage, string $sEmail) : ?string
+	{
+		if ($aParts = static::LegacyHyphenatedDomainParts($sEmail)) {
+			[$sLocal, $sDomain] = $aParts;
+			$sLegacy = $sStorage.'/'.$sDomain.'/'.$sLocal;
+			if (!\is_link($sStorage.'/'.$sDomain) && !\is_link($sLegacy) && \is_dir($sLegacy)) {
+				// Reopen the entire original profile; do not mix settings with
+				// encryption keys or account credentials from the 0.1.19 profile.
+				return $sDomain.'/'.$sLocal;
+			}
+		}
+		return null;
+	}
+
+	private static function ExistingLegacyAdditionalAccountSegment(string $sParent, string $sEmail) : ?string
+	{
+		if (\strlen($sEmail) <= 254 && static::LegacyHyphenatedDomainParts($sEmail)) {
+			$sLegacy = $sParent.'/'.$sEmail;
+			if (!\is_link($sLegacy) && \is_dir($sLegacy)) {
+				return $sEmail;
+			}
+		}
+		return null;
+	}
+
+	public static function ResolveAccountProfilePath(string $sStorage, string $sEmail) : string
+	{
+		return ('/' === DIRECTORY_SEPARATOR ? static::ExistingLegacyAccountProfilePath($sStorage, $sEmail) : null)
+			?? static::AccountStoragePath($sEmail);
+	}
+
+	public static function ResolveAdditionalAccountProfileSegment(string $sParent, string $sEmail) : string
+	{
+		return ('/' === DIRECTORY_SEPARATOR ? static::ExistingLegacyAdditionalAccountSegment($sParent, $sEmail) : null)
+			?? static::AdditionalAccountStorageSegment($sEmail);
 	}
 
 	public static function Trim(string $sValue) : string
