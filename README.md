@@ -45,11 +45,11 @@ receive bug reports, hints, and practical feedback, and I will try to help where
 I can. However, there is no guarantee of support, fixes, compatibility, or
 continued maintenance.
 
-## NextSnapMail 0.1.19
+## NextSnapMail 0.1.20
 
-This security update hardens sender and plain-text link rendering and separates
-mailbox data when its legacy storage path could be shared. Back up app data
-first and read the [upgrade notes](CHANGELOG.md#upgrade-notes).
+This update restores access to eligible existing mail profiles when the domain
+contains a hyphen, while retaining the security changes from 0.1.19. Back up
+app data first and read the [0.1.20 upgrade notes](CHANGELOG.md#0120).
 
 Administrators should review installed legacy copies of Avatars, Backup,
 Change Password cPanel, Login Autoconfig and Two Factor Authentication. Updating NextSnapMail

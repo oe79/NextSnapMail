@@ -1,3 +1,18 @@
+## 0.1.20
+
+- Restore access on Linux to existing profiles when 0.1.19 changed the storage
+  path solely because a valid domain name contained a hyphen. This restores
+  the old settings, identities and additional accounts together with the
+  original local keys when those files and their credentials are still intact.
+- A separate profile created by 0.1.19 is retained, not merged or overwritten.
+  If both profiles exist, the pre-0.1.19 profile becomes active again. Changes
+  made only in the 0.1.19 profile are not automatically transferred. Accounts
+  without an eligible old profile continue using the 0.1.19 storage layout.
+- Ambiguous mailbox names (including `+` or `-` before the `@`) remain
+  isolated. Old session and remember-login files are not reopened by the
+  recovery. Back up the app data before upgrading and do not manually merge
+  profile folders. No IMAP messages are changed.
+
 ## 0.1.19
 
 - Escape display-only sender names where a mail header is rendered as HTML,

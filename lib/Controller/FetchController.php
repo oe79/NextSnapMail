@@ -785,15 +785,16 @@ class FetchController extends Controller {
 	private function getStorageDirectoryPath(string $appDataRoot, string $email, string $subFolder = '', bool $legacySource = false): string {
 		SnappyMailHelper::loadApp();
 
-		$accountPath = \MailSo\Base\Utils::AccountStoragePath($email);
+		$storageRoot = \rtrim($appDataRoot, '\\/') . '/_data_/_default_/storage';
+		$accountPath = $legacySource
+			? \MailSo\Base\Utils::AccountStoragePath($email)
+			: \MailSo\Base\Utils::ResolveAccountProfilePath($storageRoot, $email);
 		if ($legacySource && \str_contains($accountPath, '+')) {
 			// A legacy directory may contain data for more than one mailbox.
 			return '';
 		}
 
-		return \rtrim($appDataRoot, '\\/')
-			. '/_data_/_default_/storage/'
-			. $accountPath
+		return $storageRoot . '/' . $accountPath
 			. '/'
 			. ($subFolder ? \MailSo\Base\Utils::SecureFileName($subFolder) . '/' : '');
 	}
